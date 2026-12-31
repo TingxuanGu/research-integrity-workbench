@@ -1,0 +1,6 @@
+interface:
+  display_name: "保密投稿前审查 · Muse BF16 测试版"
+  short_description: "未发表稿件在实验室内用 BF16 全面初审，疑难图表独立复审"
+  default_prompt: "使用 $journal-manuscript-integrity-muse-test-v3 保密审查我的未发表稿件，用 BF16 Low 全面初审，High 复审疑难项，保留本地核对记录。"
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "skill": {
+    "name": "journal-manuscript-integrity-muse-test-v3",
+    "version": "0.4.0",
+    "release_date": "2026-12-31"
+  },
+  "sources": {
+    "ai_triage_screener": {
+      "integration": "adapted",
+      "source_archive_sha256": "328068b264585124e9e91df51627e542f7ca07d380eab85a4c46488f1a80bc72"
+    },
+    "paper_fraud_auditor": {
+      "integration": "external_pinned_dependency",
+      "repository": "https://github.com/cylqwe7855-alt/research-integrity-auditor",
+      "required_commit": "072bcf010fdcdd4a87a2888777c3002fdd22d31d",
+      "external_manuscript_upload_allowed": false
+    },
+    "paperconan": {
+      "integration": "external_pinned_cli",
+      "repository": "https://github.com/zixixr/paperconan",
+      "distribution": "paperconan",
+      "required_version": "0.8.5",
+      "scan_schema_version": 2,
+      "wheel_sha256": "a335c383305bbeb760f87719a0ac302da3d46f08ed3d8b37f4fb1a1af3ff8cb5",
+      "package_file_manifest": "assets/paperconan-wheel-files.json",
+      "license": "MIT",
+      "external_network_allowed_for_local_scan": false,
+      "public_data_fetch_enabled": false
+    },
+    "nature_reviewer": {
+      "integration": "reference_only",
+      "repository": "https://github.com/Yuan1z0825/nature-skills",
+      "repository_commit": "91862221b39f7ca16d52ae0e1e9cb6c2bb31a96b",
+      "manifest_version": "1.1.0",
+      "upstream_status": "Draft"
+    },
+    "excess_vocabulary": {
+      "integration": "optional_not_distributed",
+      "repository": "https://github.com/berenslab/llm-excess-vocab",
+      "decision_effect": "none"
+    }
+  },
+  "policy_snapshot": {
+    "version": "2026-09-05",
+    "reviewed_at": "2026-09-05",
+    "requires_human_editor_decision": true
+  }
+}
