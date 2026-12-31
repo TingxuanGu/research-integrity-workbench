@@ -1,0 +1,1 @@
+{"seed":[{"id":"Pair","focus":"先读照片列名，再读柱图横轴，逐组比较。","lines":[12],"regions":[["P1",[15,115,188,202],"照片和量化图"]]},{"id":"Methods","focus":"核对测量单位。","lines":[26],"regions":[]}],"groups":{"Pair":["L12","L26","P1@照片和量化图"],"Methods":["L26"]}}

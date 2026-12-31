@@ -23,3 +23,21 @@ corpus/
 *.tar.gz
 *.pem
 *.key
+
+# Keep preflight inputs and generated local evidence out of release commits.
+*.docx
+*.pptx
+*.jsonl
+*.html
+**/regions/
+**/review/
+**/current/
+**/input/
+**/bound/
+packets.json
+review.json
+flags.json
+metrics.json
+inventory.json
+seed.json
+groups.json
