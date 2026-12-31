@@ -1,6 +1,9 @@
 """Read only. Validate local panel provenance and keep incomplete jobs out of the findings."""
 import base64,json,hashlib,html,sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from muse_guard import protect
+
 def digest(b):return hashlib.sha256(b).hexdigest()
 def inspect(source):
  trace=json.loads((source/'review.json').read_text())
@@ -32,6 +35,7 @@ def gather(source,logs):
  return trace,valid,fail,[j for j in jobs if j['id'] not in valid]
 def main(source,out,*logs):
  trace,valid,fail,missing=gather(source,logs)
+ protect(out, directory=True)
  out.mkdir(parents=True,exist_ok=False)
  if missing:(out/'retry.json').write_text(json.dumps(missing,ensure_ascii=False,indent=1))
  res=dict(answers=valid,failed=fail,missing=[j['id'] for j in missing],input_sha=digest((source/'packets.json').read_bytes()),logs=[digest(p.read_bytes()) for p in logs])

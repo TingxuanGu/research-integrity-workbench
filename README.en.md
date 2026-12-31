@@ -22,6 +22,8 @@ The existing local post-publication engine passed 44/44 synthetic regression ass
 
 [Setup and synthetic example](skills/journal-manuscript-integrity-muse-test-v3/references/setup.md) · [Privacy](skills/journal-manuscript-integrity-muse-test-v3/references/privacy.md) · [Third-party notices](skills/journal-manuscript-integrity-muse-test-v3/references/third-party-provenance.md)
 
+Start with Python 3.12, Poppler and Tesseract with English data. Run `muse_doctor.py` and `muse_integration_test.py` locally. Inference requires a Linux server with an idle NVIDIA GPU reporting at least 70 GiB. The GPU index and Ollama paths are configurable. Rebuild older batches to bind them to their source files. Review every image and text excerpt before confirming transfer.
+
 Prepare and preview short de-identified evidence packets locally. The offline checks require no GPU. Only when the data policy permits lab processing, configure a trusted SSH host and verify the preview. The explicit run command sends approved packets to that server. Low reviews all tasks. High independently rereads selected source packets without receiving Low answers. Review disagreements against original records locally. The skill does not invoke the online inventory.
 
 Keep all real inputs, generated previews, logs and reports outside the repository. The tested server profile requires specific hardware, model weights and runtime settings. This repository does not distribute them. The synthetic demo checks routing and output handling. It cannot establish detection accuracy.

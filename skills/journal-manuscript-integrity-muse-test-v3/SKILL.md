@@ -3,7 +3,7 @@ name: journal-manuscript-integrity-muse-test-v3
 description: 用于保密未发表稿件、非公开科研数据的投稿前一致性审查，或用户要求 Muse BF16 保密测试版时。在本机准备和核查，实验室内 BF16 Low 初审全部获准任务，High 独立复审疑难项。普通公开论文、一般润色和正式版审查不自动使用此技能。
 ---
 
-# 保密投稿前审查 · Muse 0.3.0 测试版
+# 保密投稿前审查 · Muse 0.4.0 测试版
 
 本技能独立于正式版。对需要保密的未发表稿件优先采用此流程。只给人工复核建议，不写回稿件或正式台账。执行前核对用户指定范围、[保密规则](references/privacy.md) 和 [依赖锁](assets/toolchain.lock.json)。
 
@@ -15,13 +15,15 @@ description: 用于保密未发表稿件、非公开科研数据的投稿前一�
 
 ## 1　本机准备
 
+首次安装或环境变化后完成[依赖诊断与合成测试](references/setup.md)。旧批次缺少来源校验记录，请在新目录重新准备。
+
 S 是本技能绝对目录，PY 为装有依赖的 Python 解释器绝对路径。D、F 是只读稿件 DOCX 与图版 PDF。O 是受限的非同步目录 results/<run_id>，记录同名 logs/<run_id>.md。使用 umask 077，按输入版本建新目录。仅有部分材料时使用现有可核对的部分，明确未覆盖范围。不得编造缺失资料。
 
 按 [材料分配](references/prepare.md) 生成待审任务、材料引用清单和脱敏预览，按 [数值检查](references/muse-metrics.md) 独立检查表格、曲线、点数与总量。确认可用材料均已分配，漏项补齐或标明排除理由。将程序与图文有冲突、结果关键或任务复杂的题，在 input/flags.json 中按题目标记。标记仅在本机参与分配。
 
 ## 2　两阶段审查
 
-先运行本地检查。预览 HTML 只供本机授权人员查看。确认实际发送的片段和权限，HASH 为核对过的本批 packets.json 的 SHA-256。摘要用于防止错发，不能代替脱敏或授权。
+先运行本地检查。预览 HTML 只供本机授权人员查看。逐题查看正文和每张图片，确认已核对脱敏与发送权限，才可使用 `--reviewed-deidentified`。自动化调用者不得替使用者确认。HASH 为核对过的本批 packets.json 的 SHA-256。摘要用于防止错发，不能代替脱敏或授权。
 
 ```sh
 "$PY" -IB "$S/scripts/muse_run.py" check "$O/input"
@@ -31,7 +33,7 @@ S 是本技能绝对目录，PY 为装有依赖的 Python 解释器绝对路径�
 仅在前述条件满足后运行这一条命令，自动连续执行两个阶段。
 
 ```sh
-"$PY" -IB "$S/scripts/muse_run.py" run "$O/input" --out "$O/review" --approved-lab-sha256 "$HASH"
+"$PY" -IB "$S/scripts/muse_run.py" run "$O/input" --out "$O/review" --approved-lab-sha256 "$HASH" --reviewed-deidentified
 ```
 
 1. BF16 Low 初审全部获准任务，每题上限 2350 个生成 token。包含思考和最终回答。任务覆盖率与整稿覆盖范围分开报告。

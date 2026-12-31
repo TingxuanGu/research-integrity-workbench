@@ -52,16 +52,21 @@ def run():
             (src/"review.json").write_text(json.dumps({x["id"]:dict(q=x["q"],images=[])}))
             return m.preflight(src)
         for q in ("病案号 A", "患者姓名 A", "person@example.org", "https://invalid.test", "MRN 9"):
-            reject(lambda:pack(dict(jobs[0],q=q)))
+            reject(lambda:m.check(q))
         reject(lambda:pack(dict(jobs[0],metadata="x")))
-        pack(jobs[0])
-        with patch.object(m.subprocess,"Popen",side_effect=AssertionError("transport opened")):
+        m.check(jobs[0]["q"])
+        reject(lambda:pack(jobs[0]))
+        from muse_demo import generate
+        src = src / "example"
+        generate(src)
+        td = str(src)
+        with patch.object(m, "remote", side_effect=AssertionError("transport opened")):
             with contextlib.redirect_stdout(io.StringIO()), patch.object(sys,"argv",["m","check",td]):
                 m.main()
-            with patch.object(sys,"argv",["m","run",td,"--out",td+"/output","--approved-lab-sha256","wrong"]):
+            with patch.object(sys,"argv",["m","run",td,"--out",td+"/output","--reviewed-deidentified","--approved-lab-sha256","wrong"]):
                 reject(m.main)
-            with patch.dict(m.os.environ, {}, clear=True), patch.object(sys,"argv",[
-                "m","run",td,"--out",td+"/output","--approved-lab-sha256",
+            with patch.dict(m.os.environ, {'MUSE_SSH_ALIAS':'','MUSE_EXPECTED_HOST':''}), patch.object(sys,"argv",[
+                "m","run",td,"--out",td+"/output","--reviewed-deidentified","--approved-lab-sha256",
                 m.digest((src/"packets.json").read_bytes())]):
                 reject(m.main)
         assert not (src/"output").exists()

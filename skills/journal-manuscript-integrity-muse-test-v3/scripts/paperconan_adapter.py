@@ -11,6 +11,8 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from muse_guard import protect
+
 from version_info import (
     installed_paperconan_version,
     load_lock,
@@ -250,6 +252,7 @@ def run_source_data_audit(
     before = source_data_inventory(source, images)
     if any(item.get("error") for item in before["files"]):
         return {"status": "TECHNICAL_FAILURE", "error": "source inventory is unreadable"}
+    protect(out, directory=True)
     out.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="run-", dir=str(out)))
     command = [

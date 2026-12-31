@@ -9,6 +9,9 @@ from pathlib import Path
 from typing import Any, Dict, Tuple
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from muse_guard import protect
+
 class ExtractionError(RuntimeError):
     """Raised when a manuscript cannot be extracted locally."""
 
@@ -105,7 +108,9 @@ def quality_metrics(text: str, minimum_chars: int = 500) -> Dict[str, Any]:
     replacement_ratio = text.count("\ufffd") / max(1, characters)
     visible = [char for char in text if not char.isspace()]
     alnum_ratio = sum(char.isalnum() for char in visible) / max(1, len(visible))
-    if characters < minimum_chars or words < 80:
+    # Chinese and Japanese often have no whitespace between words.
+    cjk = len(re.findall(r"[一-鿿㐀-䶿ぁ-ヿ가-힣]", text))
+    if characters < minimum_chars or (words < 80 and cjk < 160):
         status = "insufficient_text"
     elif replacement_ratio > 0.01 or alnum_ratio < 0.30:
         status = "likely_garbled"
@@ -115,6 +120,7 @@ def quality_metrics(text: str, minimum_chars: int = 500) -> Dict[str, Any]:
         "status": status,
         "characters": characters,
         "words": words,
+        "cjk_characters": cjk,
         "replacement_character_ratio": round(replacement_ratio, 6),
         "alphanumeric_ratio": round(alnum_ratio, 6),
         "minimum_characters": minimum_chars,
@@ -158,9 +164,11 @@ def main() -> None:
         raise SystemExit(2)
 
     if args.out:
+        protect(args.out)
         args.out.write_text(result["text"], encoding="utf-8")
     metadata = {key: value for key, value in result.items() if key != "text"}
     if args.metadata:
+        protect(args.metadata)
         args.metadata.write_text(
             json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
         )

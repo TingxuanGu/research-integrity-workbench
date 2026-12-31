@@ -1,21 +1,20 @@
 import concurrent.futures as cf,os,socket,time,json,threading,tempfile,subprocess as sp,sys,signal,urllib.request as url,urllib.error,re
 from pathlib import Path
 from time import monotonic as now
-gpu,n,k,base,models,mode,cache,hostname=sys.argv[1:]
+index,n,k,binary,models,mode,cache,hostname=sys.argv[1:]
 n=int(n);ctx=int(k)*1024
 os.umask(0o077)
-if not __debug__ or os.uname().nodename != hostname or gpu != '72':
+if not __debug__ or os.uname().nodename != hostname or not index.isdecimal():
     raise SystemExit('Unexpected host or runtime')
-index='0'
 model='muse-glimmer-1.5:30b-gguf-bf16'
 def smi(fields):
     return sp.check_output(['nvidia-smi','-i',index,'--query-gpu='+fields,'--format=csv,noheader,nounits'],text=True).strip().split(', ')
-uuid,desc,mem,driver=smi('uuid,name,memory.total,driver_version')
-assert abs(float(mem)/1024-int(gpu))<2,(desc,mem)
+def device_ready(total_mib):
+    return float(total_mib) >= 70 * 1024
 def stats():return list(map(float,smi('memory.used,memory.free,temperature.gpu,power.draw,utilization.gpu')))
 out_lock=threading.Lock()
 def emit(event,**v):
-    with out_lock:print(json.dumps(dict(event=event,device=gpu,n=n,k=k,cache=cache,**v),separators=(',',':')),flush=True)
+    with out_lock:print(json.dumps(dict(event=event,device=index,n=n,k=k,cache=cache,**v),separators=(',',':')),flush=True)
 def req(port,path,body=None,timeout=480):
     r=url.Request('http://127.0.0.1:%d/%s'%(port,path),None if body==None else json.dumps(body).encode(),{'Content-Type':'application/json'})
     class LocalOnly(url.HTTPRedirectHandler):
@@ -23,6 +22,42 @@ def req(port,path,body=None,timeout=480):
     return url.build_opener(url.ProxyHandler({}),LocalOnly()).open(r,timeout=timeout)
 def fetch(port,path,body=None,timeout=8):
     with req(port,path,body,timeout) as r:return json.load(r)
+def require(condition, reason):
+    if not condition:
+        emit("unavailable", reason=reason)
+        raise SystemExit(1)
+
+
+def precheck():
+    require(sys.platform.startswith("linux"), "platform")
+    require(Path(binary).is_file() and os.access(binary, os.X_OK), "binary")
+    require(Path(models).is_dir() and os.access(models, os.R_OK | os.X_OK), "models")
+    require(os.access("/dev/shm", os.W_OK | os.X_OK), "shm")
+    try:
+        device = smi("uuid,name,memory.total,driver_version")
+        current = stats()
+    except (OSError, ValueError, sp.CalledProcessError):
+        require(False, "device")
+    require(len(device) == 4 and device_ready(device[2]), "capacity")
+    require(current[0] < 500, "busy")
+    if mode == "doctor":
+        require(current[2] < 53, "temperature")
+    try:
+        require(not fetch(11434, "api/ps")["models"], "resident")
+    except urllib.error.URLError as exc:
+        # A standalone installation can have no resident service.
+        require(isinstance(exc.reason, ConnectionRefusedError), "service")
+    except (KeyError, ValueError, OSError):
+        require(False, "service")
+    return device
+
+
+uuid,desc,mem,driver = precheck()
+if mode == "doctor":
+    emit("available")
+    raise SystemExit(0)
+
+
 def stop(p):
     if p.poll()==None:
         try:os.killpg(p.pid,signal.SIGTERM)
@@ -42,11 +77,10 @@ def test(root):
         if v[0]>=500:raise RuntimeError('GPU in use '+str(v))
         time.sleep(1)
     else:raise RuntimeError('GPU not cool')
-    if gpu=='72':assert not fetch(11434,'api/ps')['models']
     env=dict({k:v for k,v in os.environ.items() if k in ("PATH","LANG","LD_LIBRARY_PATH")},HOME=str(root),CUDA_CACHE_PATH=str(root/'cuda-cache'),CUDA_VISIBLE_DEVICES=uuid,OLLAMA_MODELS=models,OLLAMA_HOST='127.0.0.1:'+str(port),OLLAMA_NUM_PARALLEL=str(n),OLLAMA_MAX_LOADED_MODELS='1',OLLAMA_NOPRUNE='1',OLLAMA_NO_CLOUD='1',OLLAMA_FLASH_ATTENTION='1',OLLAMA_KV_CACHE_DISK_SIZE='0',OLLAMA_KV_CACHE_TYPE=cache)
     log=root/'ollama.log'
     t0=now()
-    with log.open('w') as f:p=sp.Popen([base+'/bin/ollama','serve'],env=env,stdout=f,stderr=f,start_new_session=True)
+    with log.open('w') as f:p=sp.Popen([binary,'serve'],env=env,stdout=f,stderr=f,start_new_session=True)
     done=threading.Event()
     therm=[]
     # Only the temporary server's private process group can be paused. Keep thermal exit.

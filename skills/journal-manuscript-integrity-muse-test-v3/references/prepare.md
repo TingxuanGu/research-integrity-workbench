@@ -1,10 +1,12 @@
 # 从材料建立审查任务
 
+从 0.4.0 起，全部输出必须在版本库外。使用本人所有的 0700 私有目录，避免共享或同步位置。以下 O 必须是全新的运行目录。程序会在重定向日志之前先检查输出位置。
+
 使用本机已有 python-docx、Pillow、lxml、pypdfium2、pdfplumber、pdftotext 与英文 Tesseract，不在审查过程中更新依赖。命令中的 S、PY、D、F、O 见 SKILL.md。保密项目把错误流写进本机受限日志，不把文件内容或可能含身份信息的路径打印到对话。
 
 ```sh
 umask 077
-mkdir -p "$O"
+"$PY" -IB "$S/scripts/muse_guard.py" "$O" || exit 1
 "$PY" -IB "$S/scripts/muse_prepare.py" "$D" "$F" "$O/current" 2>"$O/prepare.err"
 ```
 
@@ -21,7 +23,7 @@ mkdir -p "$O"
 "$PY" -IB "$S/scripts/muse_inventory.py" "$O/current" "$O/input" "$O/inventory.json"
 ```
 
-核对 bound/coverage.json、inventory.json 和 input/review.json。对未引用的行、页、Word PNG 逐一判断是否漏分配。页被引用不证明整页覆盖，其他格式图片、Word 浮动图、扫描件和裁剪边界须另核。仅有部分材料时可按同格式直接在本机构造获准的局部任务和来源记录，保留原件摘要及未覆盖清单。
+核对 bound/coverage.json、inventory.json 和 input/review.json。对未引用的行、页、Word PNG 逐一判断是否漏分配。页被引用不证明整页覆盖，其他格式图片、Word 浮动图、扫描件和裁剪边界须另核。本机的 inputs.json 绑定 DOCX、PDF 和编号正文。裁图后生成 input/sources.json，保存原始路径、版本、计划及任务包摘要。保留原件和计划，直至复审结束。切换版本或变更计划时另建目录重新生成，不手改原记录。旧版任务包或缺少来源的手工任务仅限本地人工核对。仅内置的固定合成示例可免来源文件。
 
 有向量或数值检查时先在本机准备 metrics-plan.json，参见 [数值检查](muse-metrics.md)。
 

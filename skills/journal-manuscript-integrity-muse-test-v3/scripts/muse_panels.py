@@ -4,9 +4,14 @@ from pathlib import Path
 from PIL import Image
 import pypdfium2
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from muse_guard import protect
+
 from muse_pack import check
 def pack(doc,pdf,txt,plan,out):
+ from muse_sources import snapshot, bind
+ sources = snapshot(doc, pdf, txt, plan)
  lines=txt.read_text().splitlines()
+ protect(out, directory=True)
  out.mkdir(parents=True,exist_ok=False)
  imdir=out/'regions';imdir.mkdir()
  f=pypdfium2.PdfDocument(pdf)
@@ -51,5 +56,8 @@ def pack(doc,pdf,txt,plan,out):
     jobs.append(t)
  for name,obj in [('review.json',trace),('packets.json',jobs)]:
     (out/name).write_text(json.dumps(obj,ensure_ascii=False,indent=1))
+ if sources != snapshot(doc, pdf, txt, plan):
+    raise ValueError('Source changed during rendering')
+ bind(out, sources)
  print(len(jobs),hashlib.sha256((out/'packets.json').read_bytes()).hexdigest())
 if __name__=='__main__':pack(*map(Path,sys.argv[1:]))

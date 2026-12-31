@@ -17,8 +17,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from muse_guard import protect
+
 from muse_collect import inspect, parse
-from muse_pack import check
+from muse_pack import IdentifierFound, check
+from muse_sources import verify
 from muse_prompt import SYSTEM
 
 MODEL = "muse-glimmer-1.5:30b-gguf-bf16"
@@ -57,6 +60,21 @@ def read(path):
     return json.loads(path.read_text())
 
 
+def screen_image(data):
+    """OCR is local and supplementary. Never log recognized content."""
+    languages = subprocess.run(
+        ["tesseract", "--list-langs"], capture_output=True, check=True, timeout=15,
+        text=True).stdout.split()
+    if "eng" not in languages:
+        raise ValueError("Tesseract English data required")
+    lang = "eng+chi_sim" if "chi_sim" in languages else "eng"
+    out = subprocess.run(
+        ["tesseract", "stdin", "stdout", "-l", lang, "--psm", "11"],
+        input=data, capture_output=True, check=True, timeout=90,
+        env=dict(os.environ, OMP_THREAD_LIMIT="1"))
+    check(" ".join(out.stdout.decode().split()))
+
+
 def preflight(source):
     """No model access. Reject unexpected fields before anything can leave the Mac."""
     raw = (source / "packets.json").read_bytes()
@@ -76,6 +94,11 @@ def preflight(source):
             with Image.open(io.BytesIO(data)) as im:
                 ensure(im.format == "PNG" and max(im.size) <= 1800 and not im.info and im.n_frames == 1)
                 im.verify()
+            screen_image(data)
+    if (source / "sources.json").exists():
+        verify(source, expected_packet=digest(raw))
+    elif jobs != demo_jobs():
+        raise ValueError("Source binding required. Rebuild the batch.")
     flags = read(source / "flags.json") if (source / "flags.json").exists() else {}
     ensure(isinstance(flags, dict) and set(flags) <= set(trace))
     for tags in flags.values():
@@ -87,18 +110,18 @@ def triggers(job, answer, flags):
     """Use task purpose, not the manuscript body. A generic caveat is not enough."""
     reasons = list(flags.get(job["id"], []))
     focus = job["q"].splitlines()[0]
-    if re.search(r"置信区间|风险比|P\s*值|显著性|回归表|统计表|\b(?:cox|HR|OR|CI|p[- ]?value|hazard ratio)\b", focus, re.I):
+    if re.search(r"置信区间|风险比|P\s*值|显著性|回归表|统计表|\b(?:cox|HR|(?-i:OR)|CI|p[- ]?value|hazard ratio|odds ratios?|confidence intervals?)\b", focus, re.I):
         reasons.append("statistics")
     if re.search(r"总数|合计|分母|百分比复算|重新计算|recalculate|denominator", focus, re.I):
         reasons.append("arithmetic")
-    if re.search(r"共享样本|队列重叠|病例重叠|点位数|曲线重合|阶梯线|overlapping cohorts", focus, re.I):
+    if re.search(r"共享样本|队列重叠|病例重叠|点位数|曲线重合|阶梯线|overlapping cohorts|\b(?:curves?|kaplan[- ]meier|paired samples?|sample (?:matching|overlap)|point counts?)\b", focus, re.I):
         reasons.append("visual-check")
     if answer is None:
         reasons.append("incomplete")
     else:
         if len(answer["issues"]) >= 6 or len(answer["uncertain"]) >= 6:
             reasons.append("list-limit")
-        if any(re.search(r"未全部列|仅列前|其余.*未列|受.*上限|读数冲突|无法区分.*曲线|数字.*看不清", u)
+        if any(re.search(r"未全部列|仅列前|其余.*未列|受.*上限|读数冲突|无法区分.*曲线|数字.*看不清|cannot distinguish.*curves?|illegible digits", u, re.I)
                for u in answer["uncertain"]):
             reasons.append("unresolved")
     return sorted(set(reasons))
@@ -113,12 +136,34 @@ def probe_image(digits="58247"):
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def demo_jobs():
+    picture = probe_image("63791")
+    jobs = [
+        dict(id="Check", q="核对统计表中的五位数字是否与图注一致。\n图像1 [P1] 编号。\nL1 图注 63792。", images=[picture]),
+        dict(id="Basic", q="请比较下面两行的颜色名称是否相同。\nL1 蓝色\nL2 蓝色"),
+    ]
+    return jobs
+
+
+def server_command(level, destination):
+    """Only local operator settings may select a device or server executable."""
+    index = os.environ.get("MUSE_GPU_INDEX", "0")
+    binary = os.environ.get("MUSE_OLLAMA_BIN", "/snap/ollama/current/bin/ollama")
+    models = os.environ.get("MUSE_MODELS_DIR", "/var/snap/ollama/common/models")
+    if not re.fullmatch(r"[0-9]{1,3}", index):
+        raise ValueError("MUSE_GPU_INDEX must be a nonnegative integer")
+    for path in (binary, models):
+        if not re.fullmatch(r"/[a-zA-Z0-9._/+ -]+", path) or ".." in Path(path).parts:
+            raise ValueError("Use absolute server paths without traversal")
+    alias, hostname = destination
+    worker = (HERE / "muse_worker.py").read_text()
+    return SSH + [alias, shlex.join(["python3", "-I", "-S", "-u", "-c", worker, index,
+                                     "3", "16", binary, models, level, "f16", hostname])]
+
+
 def remote(level, jobs, log, destination):
     """Only send in-memory vetted fields, after verified model and synthetic probe."""
-    worker = (HERE / "muse_worker.py").read_text()
-    alias, hostname = destination
-    cmd = SSH + [alias, shlex.join(["python3", "-I", "-S", "-u", "-c", worker, "72", "3", "16",
-                            "/snap/ollama/current", "/var/snap/ollama/common/models", level, "f16", hostname])]
+    cmd = server_command(level, destination)
     visual = any(j.get("images") for j in jobs)
     state = "init"
     with log.open("x") as f, subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -128,6 +173,8 @@ def remote(level, jobs, log, destination):
             event = item["event"]
             f.write(line)
             f.flush()
+            if event == "unavailable":
+                raise ValueError("Server unavailable. Run muse_doctor.py --server")
             if event == "tag":
                 ensure(state == "init" and item["model"] == MODEL and item["precision"] == "BF16"
                        and item["digest"].split(":")[-1] == DIGEST)
@@ -249,17 +296,22 @@ def main():
     p.add_argument("source", type=Path)
     p.add_argument("--out", type=Path)
     p.add_argument("--approved-lab-sha256")
+    p.add_argument("--reviewed-deidentified", action="store_true",
+                   help="Confirm manual review of every text and image for this approved batch")
     args = p.parse_args()
     jobs, flags, sha = preflight(args.source)
     if args.action == "check":
         print("Offline preflight only", len(jobs), "SHA256", sha)
         return
+    if not args.reviewed_deidentified:
+        p.error("Confirm de-identification of every previewed item before sending")
     ensure(args.approved_lab_sha256 == sha and args.out is not None)
     destination = target()
     out = args.out
+    protect(out, directory=True)
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
-    write(out / "manifest.json", dict(version="0.3.0", model=MODEL, digest=DIGEST, caps=LIMIT,
-          host=destination[0], expected_host=destination[1], input_sha=sha, flags=flags, time=time.time(), python=sys.version,
+    write(out / "manifest.json", dict(version="0.4.0", model=MODEL, digest=DIGEST, caps=LIMIT,
+          reviewed_deidentified=True, input_sha=sha, flags=flags, time=time.time(), python=sys.version,
           scripts={f.name:digest(f.read_bytes()) for f in HERE.glob("*.py")}))
     low, _ = stage(out, "low", jobs, destination)
     why = route(jobs, low, flags)
@@ -275,6 +327,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except IdentifierFound:
+        raise SystemExit("Possible identifier in text or image. Redact locally and rebuild.")
     except Exception as exc:
-        print("Stopped. No fallback. Inspect private files locally.", type(exc).__name__, file=sys.stderr)
+        print("Stopped. Check private inputs and run muse_doctor.py for prerequisites.", type(exc).__name__, file=sys.stderr)
         raise SystemExit(1)

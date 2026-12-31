@@ -1,6 +1,9 @@
 """Locate HR and P value pairs by y-coordinate, return review candidates, never assume CI/test identity."""
 import re,json,sys,pdfplumber
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from muse_guard import protect
+
 def match(ws):
  out=[]
  for h in ws:
@@ -20,5 +23,6 @@ def match(ws):
 if __name__=='__main__':
  with pdfplumber.open(sys.argv[1]) as f:
     t=[dict(page=i,**r) for i,p in enumerate(f.pages,1) for r in match(p.extract_words(x_tolerance=1,y_tolerance=1))]
+ protect(Path(sys.argv[2]))
  with Path(sys.argv[2]).open('x') as f:json.dump(t,f,indent=1)
  print('rows',len(t),'review',sum(r['review'] for r in t))

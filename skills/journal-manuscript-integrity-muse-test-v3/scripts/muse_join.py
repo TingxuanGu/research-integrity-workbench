@@ -1,6 +1,9 @@
 """Given curator-defined experiment groups, place references in one job without guessing identities."""
 from pathlib import Path
 import json,sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from muse_guard import protect
+
 def sources(j):
  return set(['L'+str(n) for n in j['lines']]+[v[0]+'@'+v[2] for v in j['regions']])
 def bind(plan,groups):
@@ -29,6 +32,7 @@ def bind(plan,groups):
 if __name__=='__main__':
  plan,groups,out=map(Path,sys.argv[1:])
  result,report=bind(json.loads(plan.read_text()),json.loads(groups.read_text()))
+ protect(out, directory=True)
  out.mkdir(exist_ok=False,parents=True)
  for n,v in [('plan',result),('coverage',report)]:
     (out/(n+'.json')).write_text(json.dumps(v,ensure_ascii=False,indent=1))

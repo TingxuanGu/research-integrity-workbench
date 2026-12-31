@@ -8,6 +8,8 @@ import json
 import re
 from pathlib import Path
 
+from muse_guard import protect
+
 from extract_text import extract_manuscript
 from version_info import sha256_file
 
@@ -397,6 +399,7 @@ def main():
     case = _load(args.case)
     if args.out_dir.exists() and any(args.out_dir.iterdir()):
         parser.error("review output must be empty")
+    protect(args.out_dir, directory=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     prior = _load(case["issue_ledger_path"])
     ledger = build_ledger(case, prior, _load(args.decisions))

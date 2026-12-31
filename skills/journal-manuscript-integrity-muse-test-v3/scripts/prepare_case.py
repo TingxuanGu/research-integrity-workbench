@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from muse_guard import protect
+
 from check_disclosure import assess_disclosure
 from extract_text import ExtractionError, extract_manuscript
 from integrity_adapter import run_integrity
@@ -131,6 +133,7 @@ def prepare_case(
             raise ValueError("case output must be outside the source-data directory")
     if manuscript.resolve() == (output_dir / "manuscript.txt").resolve():
         raise ValueError("output would overwrite the input manuscript")
+    protect(output_dir, directory=True)
     output_dir.mkdir(parents=True, exist_ok=True)
     runtime_manifest = build_runtime_manifest(
         manuscript,

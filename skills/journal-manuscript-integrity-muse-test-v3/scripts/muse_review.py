@@ -1,6 +1,9 @@
 """Collect all model suggestions separately from the signed ledger. Never infer closure."""
 import json,html,sys,re,hashlib,unicodedata
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from muse_guard import protect
+
 def normalize(s):
  return re.sub(r'[\s|]+','',unicodedata.normalize('NFKC',s)).casefold()
 def locate(tag,q,sources):
@@ -36,6 +39,7 @@ def main():
  packet,log,out=map(Path,sys.argv[1:])
  x=review(json.loads(packet.read_text()),[json.loads(l) for l in log.read_text().splitlines()])
  x['inputs']={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (packet,log)}
+ protect(out, directory=True)
  out.mkdir(parents=True,exist_ok=False)
  (out/'proposals.json').write_text(json.dumps(x,ensure_ascii=False,indent=2))
  h=html.escape

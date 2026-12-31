@@ -2,12 +2,16 @@
 from pathlib import Path
 import subprocess,zipfile,re,sys,json,hashlib,os,concurrent.futures as cf
 from lxml import etree
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from muse_guard import protect
+
 def ocr(entry):
  n,png=entry
  env=dict(os.environ,OMP_THREAD_LIMIT='1')
  r=subprocess.run(['tesseract','stdin','stdout','-l','eng','--psm','11'],input=png,capture_output=True,env=env,timeout=90,check=True)
  return dict(path=n,sha256=hashlib.sha256(png).hexdigest(),text=r.stdout.decode().strip())
 def extract(doc,pdf,out):
+ protect(out, directory=True)
  out.mkdir(parents=True,exist_ok=False)
  with zipfile.ZipFile(doc) as z:
     files=[(p,z.read(p)) for p in z.namelist() if re.fullmatch(r'word/media/image\d+\.png',p)]

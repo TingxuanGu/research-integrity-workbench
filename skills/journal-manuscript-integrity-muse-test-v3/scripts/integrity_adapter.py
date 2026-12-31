@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from muse_guard import protect
+
 from version_info import installed_auditor_commit, load_lock, resolve_auditor_root
 
 
@@ -88,6 +90,7 @@ def run_integrity(
             "error": "research-integrity track refused an unpinned dependency version",
         }
 
+    protect(output_dir, directory=True)
     output_dir.mkdir(parents=True, exist_ok=True)
     update_check = {"status":"disabled_in_private_test"}
     numeric_script = root / "scripts" / "numeric_forensics.py"

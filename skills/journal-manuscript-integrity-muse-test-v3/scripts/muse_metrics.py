@@ -3,6 +3,9 @@ from pathlib import Path
 import json,sys,io,subprocess,re,random,hashlib
 import pdfplumber
 from PIL import Image
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from muse_guard import protect
+
 def subseq(a,b,eps):
  start=0;hits=[]
  for i,t in enumerate(a):
@@ -54,6 +57,9 @@ def sums(data,groups):
  a,b=[sum(data[x] for x in g) for g in groups]
  return dict(left=a,right=b,difference=a-b)
 def run(pdf,txt,regions,settings,out):
+ protect(out)
+ from muse_sources import verify
+ verify(regions.parent, pdf=pdf, text=txt)
  cfg=json.loads(settings.read_text());r={'status':'MANUAL_REVIEW','configSHA256':hashlib.sha256(settings.read_bytes()).hexdigest()}
  with pdfplumber.open(pdf) as f:
     r['vectors']={t['name']:vector(f.pages[t['page']-1],t) for t in cfg.get('vectors',[])}
